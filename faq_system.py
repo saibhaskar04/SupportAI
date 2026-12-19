@@ -37,6 +37,13 @@ faqs = [
         "question": "How can I download my invoice?",
         "answer": "Log in to your account, open the Billing section, and select the required transaction. Click Download Invoice to save your invoice.",
         "keywords": ["invoice", "download", "billing", "receipt", "payment"]
+    },
+    {
+    "id": "faq-006",
+    "category": "Shipping",
+    "question": "How long does shipping take?",
+    "answer": "Delivery time depends on the destination and shipping method. You can check your order confirmation or tracking details for the estimated delivery date.",
+    "keywords": ["shipping", "delivery", "package", "order", "tracking", "arrival"]
     }
 ]
 
