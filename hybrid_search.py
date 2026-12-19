@@ -1,8 +1,10 @@
 from faq_matcher import FAQMatcher
 from faq_system import search_by_keyword
 
-
 def hybrid_search(faqs, query, top_k=3):
+    if not query.strip():
+        return []
+
     matcher = FAQMatcher(faqs)
 
     keyword_results = search_by_keyword(faqs, query)
@@ -10,15 +12,36 @@ def hybrid_search(faqs, query, top_k=3):
 
     combined_results = {}
 
-    # Add keyword results with a base score of 0.5
-    for faq in keyword_results:
-        combined_results[faq["id"]] = {
-            "faq": faq,
-            "score": 0.5
-        }
+    # Only accept keyword results when they have
+    # meaningful overlap with FAQ keywords.
+    query_words = set(query.lower().split())
 
-    # Merge TF-IDF scores using a weighted score
+    stop_words = {
+        "my", "the", "a", "an", "is", "how", "do",
+        "i", "what", "can", "you", "please", "for",
+        "to", "of", "with", "and", "your"
+    }
+
+    query_words -= stop_words
+
+    for faq in keyword_results:
+        faq_keywords = set(
+            word.lower() for word in faq["keywords"]
+        )
+
+        meaningful_hits = query_words & faq_keywords
+
+        if meaningful_hits:
+            combined_results[faq["id"]] = {
+                "faq": faq,
+                "score": 0.5
+            }
+
+    # Add TF-IDF results only when similarity is meaningful.
     for faq, tfidf_score in tfidf_results:
+        if tfidf_score < 0.10:
+            continue
+
         faq_id = faq["id"]
 
         if faq_id in combined_results:

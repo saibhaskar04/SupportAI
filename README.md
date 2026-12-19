@@ -6,6 +6,8 @@ SupportAI is a Python-based customer support assistant that uses a predefined FA
 
 The application supports keyword-based search, TF-IDF similarity matching, hybrid search, and conversational response generation using the OpenRouter API.
 
+It also provides an interactive helpdesk agent with conversation history, confidence-based fallback handling, and human support escalation.
+
 ## Features
 
 - Search FAQs using keywords.
@@ -14,11 +16,17 @@ The application supports keyword-based search, TF-IDF similarity matching, hybri
 - Identify the best FAQ match using a configurable similarity threshold.
 - Explain matching results with similarity scores.
 - Combine keyword search and TF-IDF using hybrid search.
+- Filter irrelevant matches to reduce false-positive FAQ retrieval.
 - Compare keyword, TF-IDF, and hybrid search approaches.
 - Generate natural-language responses using an LLM.
 - Restrict LLM responses to available FAQ information.
 - Handle API errors and missing configuration.
-- Provide fallback guidance when FAQ information is incomplete.
+- Provide fallback guidance when FAQ information is unavailable.
+- Maintain conversation history.
+- Track FAQ IDs and confidence scores.
+- Generate mock support tickets for human escalation.
+- Reset conversations and escalation status.
+- Suggest human escalation after three consecutive low-confidence responses.
 
 ## Technology Stack
 
@@ -29,6 +37,7 @@ The application supports keyword-based search, TF-IDF similarity matching, hybri
 - OpenRouter API
 - Requests
 - Python-dotenv
+- Unittest
 
 ## Project Structure
 
@@ -40,8 +49,12 @@ SupportAI/
 ├── hybrid_search.py
 ├── llm_client.py
 ├── demo_llm.py
+├── support_agent.py
+├── chat.py
+├── demo_agent.py
 ├── test_matcher.py
 ├── test_hybrid.py
+├── test_support_agent.py
 ├── compare_search.py
 ├── requirements.txt
 ├── .env.example
@@ -75,6 +88,18 @@ python main.py
 
 ```bash
 python demo_llm.py
+```
+
+7. Run the interactive SupportAI helpdesk:
+
+```bash
+python chat.py
+```
+
+8. Run the end-to-end demonstration:
+
+```bash
+python demo_agent.py
 ```
 
 ## Task 1 – FAQ Knowledge Base
@@ -133,10 +158,13 @@ The `hybrid_search()` function in `hybrid_search.py` combines keyword search and
 
 Scoring approach:
 
-- Keyword-matched FAQs receive a base score of 0.5.
-- When an FAQ is found by both methods, its score is calculated as 0.5 + (0.5 × TF-IDF similarity).
+- Keyword matches are considered only when meaningful FAQ keyword overlap exists.
+- FAQs with both keyword and TF-IDF matches receive a combined score of `0.5 + (0.5 × TF-IDF similarity)`.
 - FAQs found only through TF-IDF retain their similarity score.
+- TF-IDF matches below the minimum similarity threshold of `0.10` are discarded.
 - Duplicate FAQs are merged and results are sorted by score.
+
+This filtering helps prevent unrelated questions from receiving irrelevant FAQ answers.
 
 ### Search Comparison
 
@@ -152,11 +180,87 @@ The comparison uses these sample queries:
 - Can I get my money back?
 - package delivery time
 
-The expected FAQ is ranked first for all three queries in the tested examples.
+The expected FAQ is ranked first for all three tested examples.
+
+## Task 4 – Complete Helpdesk Agent
+
+The complete helpdesk agent is implemented in `support_agent.py`.
+
+### SupportAgent
+
+The `SupportAgent` class integrates the FAQ knowledge base, hybrid search, and LLM client.
+
+Its main methods are:
+
+- `handle_message(user_message)`: Processes a user message, retrieves the best FAQ match, generates an LLM response, and records the conversation.
+- `escalate(reason)`: Creates a mock support ticket and records the escalation.
+- `get_conversation_summary()`: Displays conversation history, FAQ IDs, confidence scores, and escalation details.
+- `reset()`: Clears conversation history and resets escalation status.
+
+### Conversation Management
+
+The `ConversationTurn` dataclass stores:
+
+- Role: User or assistant.
+- Content: Message content.
+- FAQ ID: Matched FAQ identifier, when available.
+- Confidence: FAQ matching confidence score, when available.
+
+### Confidence-Based Fallback
+
+The helpdesk agent uses a configurable confidence threshold.
+
+- If the best FAQ match meets the threshold, the LLM generates a response using the matched FAQ.
+- If no sufficiently confident match exists, the agent provides a fallback response and suggests human support.
+- After three consecutive low-confidence responses, the interactive chat suggests escalation.
+- A successful FAQ match resets the low-confidence counter.
+
+### Human Support Escalation
+
+When a user requests human support:
+
+- The agent marks the conversation as escalated.
+- A mock ticket ID is generated.
+- An escalation confirmation is displayed.
+- An estimated response time of within 24 hours is provided.
+
+This is a simulated escalation workflow; it does not connect to a real support ticketing system.
+
+### Interactive Chat Commands
+
+Run the interactive application:
+
+```bash
+python chat.py
+```
+
+Available commands:
+
+| Command | Description |
+|---|---|
+| `history` | Displays conversation history and summary. |
+| `escalate` | Requests human support and generates a ticket ID. |
+| `reset` | Clears conversation history and escalation status. |
+| `quit` | Exits the application. |
+
+### End-to-End Demonstration
+
+Run:
+
+```bash
+python demo_agent.py
+```
+
+The demonstration covers four scenarios:
+
+1. Clear FAQ question.
+2. Paraphrased FAQ question.
+3. Question outside the FAQ knowledge base.
+4. User requests human support.
 
 ## Testing
 
-Run the following commands to test the implementations:
+Run the Task 3 demonstrations:
 
 ```bash
 python test_matcher.py
@@ -164,7 +268,35 @@ python test_hybrid.py
 python compare_search.py
 ```
 
-The tests demonstrate FAQ retrieval, similarity scoring, hybrid ranking, and comparison between search approaches.
+Run the Task 4 unit tests:
+
+```bash
+python -m unittest test_support_agent -v
+```
+
+Run all automatically discoverable unit tests:
+
+```bash
+python -m unittest discover -v
+```
+
+Compile the project files:
+
+```bash
+python -m py_compile faq_system.py faq_matcher.py hybrid_search.py llm_client.py support_agent.py chat.py demo_agent.py test_matcher.py test_hybrid.py test_support_agent.py compare_search.py
+```
+
+The SupportAgent test suite covers:
+
+- Clear FAQ questions.
+- Paraphrased questions.
+- Unrelated-question fallback.
+- Confidence threshold handling.
+- Escalation and ticket generation.
+- Conversation summary.
+- Conversation reset.
+- Three consecutive low-confidence messages.
+- Resetting the low-confidence counter after a successful FAQ match.
 
 ## Error Handling
 
@@ -175,3 +307,6 @@ The LLM integration handles:
 - Connection failures.
 - Request timeouts.
 - Invalid or incomplete API responses.
+- Empty LLM responses.
+
+The helpdesk agent also provides fallback guidance when the LLM cannot generate a response.
